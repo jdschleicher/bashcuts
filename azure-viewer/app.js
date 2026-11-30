@@ -23,6 +23,8 @@ var JSON_TYPE = "application/json";
 var ACCEPT_JSON = { "Accept": JSON_TYPE };
 var JSON_HEADERS = { "Accept": JSON_TYPE, "Content-Type": JSON_TYPE };
 var EMPTY_JSON_BODY = "{}";
+var ARIA_DISABLED = "aria-disabled";
+var ARIA_TRUE = "true";
 
 // Portal links are built server-side from fixed constants, but the cache is a
 // plain file any local process could rewrite — so only https links to the
@@ -706,19 +708,34 @@ function announce(message) {
   }
 }
 
+// A busy button is marked aria-disabled, never `disabled`: disabling the
+// focused button drops keyboard focus to <body>, so a keyboard user would lose
+// their place on every refresh.
+function isBusy(btn) {
+  return btn.getAttribute(ARIA_DISABLED) === ARIA_TRUE;
+}
+
+function setBusy(btn, busy) {
+  if (busy) {
+    btn.setAttribute(ARIA_DISABLED, ARIA_TRUE);
+  } else {
+    btn.removeAttribute(ARIA_DISABLED);
+  }
+}
+
 // Refresh one tile. Resolves to { name, ok, reason } so "Refresh all" can
 // announce one summary; a single refresh announces its own outcome. A failure
 // keeps the previous rows and shows the server's reason in the tile itself, not
 // only to screen readers.
 function refreshTile(btn, quiet) {
   var key = btn.getAttribute("data-tile");
-  if (btn.disabled || !TILES[key]) {
+  if (isBusy(btn) || !TILES[key]) {
     return Promise.resolve(null);
   }
 
   var name = TILES[key].name;
 
-  btn.disabled = true;
+  setBusy(btn, true);
   btn.classList.add("spinning");
   setStaleLabel(key, LABEL_REFRESHING, "busy");
 
@@ -735,7 +752,7 @@ function refreshTile(btn, quiet) {
 
     repaintTile(key);
     btn.classList.remove("spinning");
-    btn.disabled = false;
+    setBusy(btn, false);
 
     if (ok) {
       announceIf(quiet, "Refreshed " + name + " — cached just now.");
@@ -793,13 +810,24 @@ document.querySelectorAll(".refresh-btn").forEach(function (btn) {
 });
 
 // Refresh every tile, then announce ONE summary — four overlapping
-// announcements would overwrite each other in the single live region.
-document.getElementById("refreshAll").addEventListener("click", function () {
+// announcements would overwrite each other in the single live region. The
+// button stays busy until every tile settles, so a second press can't announce
+// a run that refreshed nothing.
+var refreshAllBtn = document.getElementById("refreshAll");
+
+refreshAllBtn.addEventListener("click", function () {
+  if (isBusy(refreshAllBtn)) {
+    return;
+  }
+
   var buttons = Array.prototype.slice.call(document.querySelectorAll(".refresh-btn"));
 
+  setBusy(refreshAllBtn, true);
   announce(ANNOUNCE_REFRESHING_ALL);
 
   Promise.all(buttons.map(function (btn) { return refreshTile(btn, true); })).then(function (results) {
+    setBusy(refreshAllBtn, false);
+
     var ran = results.filter(function (r) { return r !== null; });
     var failed = ran.filter(function (r) { return !r.ok; });
 
@@ -846,6 +874,10 @@ document.querySelectorAll(".stat").forEach(function (stat) {
 
     target.querySelector("details").open = true;
     target.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
+
+    // Move keyboard focus with the scroll, so Tab continues inside the tile
+    // instead of back up at the summary strip.
+    target.querySelector("summary").focus({ preventScroll: true });
   });
 });
 
