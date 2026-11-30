@@ -17,7 +17,7 @@ Only `az-Sync-AzResources` and the viewer's per-tile refresh call `az`. Both go 
 flowchart LR
     subgraph AzCli["az CLI (holds the login)"]
         ARM["ARM:<br/>account list, role assignment list,<br/>identity list, resource list"]
-        Graph["Entra / Graph:<br/>ad signed-in-user show,<br/>ad app/sp list,<br/>az rest me/transitiveMemberOf, me/ownedObjects"]
+        Graph["Entra / Graph:<br/>ad signed-in-user show / ad sp show (object id),<br/>ad app/sp list,<br/>az rest me/transitiveMemberOf, me/ownedObjects"]
     end
 
     subgraph Writers["Writers (expensive)"]
@@ -61,7 +61,7 @@ flowchart TD
     Start["az-Sync-AzResources"] --> Ctx["Get-AzResourcesAccountContext<br/>(tenant, user, object id)"]
     Ctx -->|null| NotLoggedIn["'Run az login' — nothing written"]
     Ctx --> Check{"Test-AzResourcesSyncContext"}
-    Check -->|expired / revoked login| Stop["print reason — nothing written"]
+    Check -->|"expired / revoked login<br/>(AADSTS700082 / 50173 / 50132 / 50133)"| Stop["print reason — nothing written"]
     Check -->|ok| Dir["Get-AzResourcesCacheDir<br/>(GUID-validated tenant id)"]
     Dir --> Subs{"roles or identities<br/>in the tile set?"}
     Subs -->|yes| ListSubs["Get-AzResourcesSubscriptions<br/>(this tenant only)"]
@@ -72,7 +72,7 @@ flowchart TD
 
     Fetch --> RolesT["roles: role assignment list<br/>--assignee me --include-groups --all<br/>per subscription"]
     Fetch --> GroupsT["groups: Graph me/transitiveMemberOf<br/>+ me/ownedObjects"]
-    Fetch --> AppsT["apps: ad app/sp list --show-mine<br/>(+ --all with -AllApps)"]
+    Fetch --> AppsT["apps: ad app/sp list --show-mine<br/>(+ app list --all, sp list --all filtered<br/>to this tenant, with -AllApps)"]
     Fetch --> IdsT["identities: identity list + resource list<br/>+ tenant role index, per subscription"]
 
     RolesT --> Classify
@@ -80,12 +80,14 @@ flowchart TD
     AppsT --> Classify
     IdsT --> Classify
 
-    Classify{"call outcome"}
-    Classify -->|ok| WriteOk["state = ok<br/>records from field allow-lists<br/>+ syncedAs"]
-    Classify -->|"every call denied<br/>(AuthorizationFailed / 403 /<br/>Insufficient privileges),<br/>or SP / MSI login for groups / apps"| WriteNp["state = notPermitted<br/>+ explanation message"]
-    Classify -->|other error| Keep["throw → previous cache kept<br/>tile reported failed, others continue"]
+    Classify{"call tally<br/>(Get-AzResourcesTallyTileResult)"}
+    Classify -->|all calls ok| WriteOk["state = ok<br/>records from field allow-lists<br/>+ syncedAs"]
+    Classify -->|"some calls denied or failed"| WritePartial["state = ok<br/>+ 'Partial: N of M …' note"]
+    Classify -->|"every call denied<br/>(AuthorizationFailed / 403 /<br/>Authorization_RequestDenied /<br/>Insufficient privileges / consent AADSTS65001),<br/>or SP / MSI login for groups / apps"| WriteNp["state = notPermitted<br/>+ explanation message"]
+    Classify -->|"no call succeeded<br/>and one failed"| Keep["throw → previous cache kept<br/>tile reported failed, others continue"]
 
     WriteOk --> File["Write-LocalViewerTileCache<br/>&lt;tenantId&gt;/&lt;tile&gt;.json"]
+    WritePartial --> File
     WriteNp --> File
 ```
 

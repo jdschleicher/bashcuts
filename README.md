@@ -879,23 +879,25 @@ All functions are PowerShell-only. They're defined in `powcuts_by_cli/azresource
 
 | Tile | `az` calls | What it needs |
 |------|-----------|---------------|
-| Role assignments | `az role assignment list --assignee <you> --include-groups --all`, per subscription | Any role on the subscription (Reader is enough) to list its assignments. Subscriptions you can't read are skipped. |
+| Role assignments | `az role assignment list --assignee <you> --include-groups --all`, per subscription | `Microsoft.Authorization/roleAssignments/read` on the subscription. Reader, Contributor and Owner all include it. A subscription where you only hold a role on a resource group or a single resource, or only a data-plane role, is skipped and counted in the tile's *Partial … not permitted* note. |
 | Entra groups | `az rest` → Graph `me/transitiveMemberOf`, `me/ownedObjects` | Default Entra user permissions (a member account can read its own memberships). |
-| Apps & service principals | `az ad app list --show-mine`, `az ad sp list --show-mine` (with `-AllApps`: `--all`) | Default Entra user permissions. `-AllApps` also needs the tenant to let users read all applications; guests and tenants that restrict default user permissions can't. |
+| Apps & service principals | `az ad app list --show-mine`, `az ad sp list --show-mine`. With `-AllApps`, also `az ad app list --all` and `az ad sp list --all`, filtered to apps registered in this tenant. | Default Entra user permissions. With `-AllApps`, member accounts can normally list every app in the tenant. Guest accounts (under the default or most restrictive guest access settings) can't; the tile then falls back to the apps you own, with a note saying so. |
 | Managed identities | `az identity list`, `az resource list`, `az role assignment list --all`, per subscription | Reader on each subscription you want covered. |
 
-- **When the tenant says no.** A tile whose calls are denied (`AuthorizationFailed`, `Authorization_RequestDenied`, `Insufficient privileges`, 403) is cached with state **`notPermitted`** and an explanation. It isn't treated as an error and isn't silently empty. The `az-Show-Az*` commands print a one-line `not permitted · <reason>` notice instead of rows, and the dashboard tile shows the same reason. A tile that fails for any *other* reason (a network blip, an expired login) keeps its previous cache, and the other tiles still sync.
-- **Service-principal / managed-identity logins.** Graph `me/...` and `--show-mine` only work for a user sign-in. Under an SP or MSI login, the groups and apps tiles are cached as `notPermitted` with a note saying so.
+- **When the tenant says no.** A tile whose calls are **all** denied is cached with state **`notPermitted`** and an explanation. A denial is `AuthorizationFailed`, `Authorization_RequestDenied`, `Insufficient privileges`, a 403, or a missing-consent `AADSTS65001` / `AADSTS90094`. It isn't treated as an error and isn't silently empty. The `az-Show-Az*` commands print a one-line `not permitted · <reason>` notice instead of rows, and the dashboard tile shows the same reason.
+- **Partial results.** When only some of a tile's calls are denied or fail (one subscription you can't read, a throttled or 5xx call), the tile keeps what it got. It stays `ok`, with a *Partial: N of M … not permitted / failed* note.
+- **Failures.** A tile keeps its previous cache only when it fails outright, with no call succeeding: a network blip, or an MFA / Conditional Access challenge on Graph. The other tiles still sync. An expired or revoked login stops the whole sync before anything is fetched; run `az login` and sync again.
+- **Service-principal / managed-identity logins.** Graph `me/...` and `--show-mine` only work for a user sign-in. Under an SP or MSI login, the groups and apps tiles are cached as `notPermitted` with a note saying so. The roles tile also needs the principal's object id. For an SP it's looked up with `az ad sp show`, which needs Graph read permission the SP may not have, and some managed-identity logins don't report it. If the id can't be resolved, roles are cached as `notPermitted` too.
 
 ### Sync the cache
 
 ```powershell
 az-Sync-AzResources                    # refresh every tile for the tenant az is logged into
 az-Sync-AzResources -Tile groups       # refresh just one tile: roles, groups, apps, or identities
-az-Sync-AzResources -Tile apps -AllApps  # list every app you can read, not only the ones you own
+az-Sync-AzResources -Tile apps -AllApps  # every app registration you can read + this tenant's service principals, not only yours
 ```
 
-Each tile is one JSON file under `~/.bashcuts-az-resources-app/cache/<tenantId>/<tile>.json`. Nothing is written when `az` isn't logged in. Records are built from explicit field allow-lists, never by copying raw `az` output, so **no token, secret value or key material is ever written to the cache**. The one partial exception is a secret's 3-character `hint` (the same prefix the Azure portal shows so you can tell unnamed secrets apart); it's kept only for apps you own. Your `az` login stays in the Azure CLI's own token store.
+Each tile is one JSON file under `~/.bashcuts-az-resources-app/cache/<tenantId>/<tile>.json`. Nothing is written when `az` isn't logged in. Records are built from explicit field allow-lists, never by copying raw `az` output, so **no token, secret value or key material is ever written to the cache**. The one partial exception is a secret's 3-character `hint` (the same prefix the Azure portal shows so you can tell unnamed secrets apart); it's cleared for apps known not to be yours. So it's kept for apps you own and, in an `-AllApps` sync where your owned-app list couldn't be read, for apps whose ownership is unknown. Your `az` login stays in the Azure CLI's own token store.
 
 ### Read it in the terminal
 

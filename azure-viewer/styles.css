@@ -57,6 +57,8 @@
   --radius-md: 0.625rem; /* 10px */
   --radius: 0.75rem;     /* 12px */
   --radius-pill: 999px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
 
   --icon: 1rem;          /* 16px */
   --icon-brand: 1.75rem; /* 28px — brand mark beside the title */
@@ -165,8 +167,8 @@ a:focus-visible,
 summary:focus-visible,
 button:focus-visible,
 input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
   border-radius: var(--radius-xs);
 }
 
@@ -264,7 +266,7 @@ input:focus-visible {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.btn:hover { color: var(--text); border-color: var(--border-strong); }
+.btn:not([aria-disabled="true"]):hover { color: var(--text); border-color: var(--border-strong); }
 .btn.icon { padding: var(--space-2) var(--space-3); display: inline-flex; align-items: center; }
 .btn.icon svg { width: 0.9375rem; height: 0.9375rem; }
 
@@ -279,8 +281,8 @@ input:focus-visible {
 }
 .search:focus-within {
   border-color: var(--accent);
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
 }
 .search svg { width: 0.875rem; height: 0.875rem; color: var(--text-faint); flex: none; }
 .search input {
@@ -458,8 +460,9 @@ details[open] > summary > .chev { transform: rotate(90deg); }
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.refresh-btn:hover { color: var(--accent); border-color: var(--border-strong); }
-.refresh-btn[aria-disabled="true"] { cursor: default; opacity: .8; }
+.refresh-btn:not([aria-disabled="true"]):hover { color: var(--accent); border-color: var(--border-strong); }
+.refresh-btn[aria-disabled="true"],
+.btn[aria-disabled="true"] { cursor: default; opacity: .8; }
 .refresh-btn svg { width: 0.9375rem; height: 0.9375rem; }
 .refresh-btn.spinning svg { animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
