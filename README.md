@@ -22,8 +22,8 @@
 - GitHub CLI: https://cli.github.com/
 - CumulusCI: https://cumulusci.readthedocs.io/en/stable/
 - jQ: https://stedolan.github.io/jq/
-- Azure CLI (only if you use the Azure DevOps work-item shortcuts): https://aka.ms/installazurecli
-  - plus the `azure-devops` extension: `az extension add --name azure-devops`
+- Azure CLI (only if you use the Azure DevOps work-item shortcuts or the [Azure Resource Viewer](#azure-resource-viewer)): https://aka.ms/installazurecli
+  - plus the `azure-devops` extension for the Azure DevOps shortcuts: `az extension add --name azure-devops`
 - sfdx plugins:
   - sfdx scanner: https://forcedotcom.github.io/sfdx-scanner/
   - sfdx texei: https://github.com/texei/texei-sfdx-plugin
@@ -929,7 +929,7 @@ The API keeps the cheap and expensive paths separate:
 - `GET /api/tiles/<name>`: that tile's cached JSON plus its age (cheap read).
 - `POST /api/tiles/<name>/refresh`: re-runs that tile's `az` calls and returns the fresh JSON (expensive). It requires `Content-Type: application/json` and a same-origin request, so another site can't trigger it.
 
-**Security posture.** It uses the same built-in `System.Net.HttpListener` plumbing as the [Daily viewer](#azure-devops) (`localhost_viewer.ps1`):
+**Security posture.** It uses the same built-in `System.Net.HttpListener` plumbing as the [Daily viewer](#daily-viewer-local-dashboard) (`localhost_viewer.ps1`):
 
 - It is bound to `127.0.0.1` only, never `0.0.0.0`.
 - Every response carries a strict `Content-Security-Policy` (`default-src 'self'`, no `unsafe-inline`, `frame-ancestors 'none'`) plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`.
