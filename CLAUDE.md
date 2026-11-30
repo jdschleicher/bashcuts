@@ -224,15 +224,15 @@ o-sfdx   o-git   o-gh   o-az   o-cci
 
 Note the asymmetric naming: bash files use a `.<cli>_bashcuts` dotfile pattern, PowerShell uses `<cli>.ps1`. Some bash files have no dedicated PowerShell counterpart and vice-versa (e.g. `.bash_commons` ↔ `pow_common.ps1`, `.support_bashcuts` has no pwsh equivalent). That's intentional — only enforce parity when the issue calls for it or when adding a new CLI wrapper.
 
-## Front-End Conventions (`daily-viewer/`)
+## Front-End Conventions (`daily-viewer/`, `azure-viewer/`)
 
-`daily-viewer/` is the one browser-facing surface in this repo: an HTML dashboard that renders the Azure DevOps daily agenda from a **local cache** and, in the live build, is served on `127.0.0.1` by a PowerShell backend. It is **operated, not read** — treat it as information design, and hold it to the rules below. `/senior-frontend-engineer` (part of `/code-review`) enforces them.
+`daily-viewer/` and `azure-viewer/` are the browser-facing surfaces in this repo: HTML dashboards that render from a **local cache** — the Azure DevOps daily agenda, and your Azure / Entra footprint (role assignments, groups, app registrations, managed identities) respectively — served on `127.0.0.1` by a PowerShell backend built on the shared `localhost_viewer.ps1` plumbing (`daily_viewer.ps1`, `azresources_viewer.ps1`). Both are **operated, not read** — treat it as information design, and hold it to the rules below. `/senior-frontend-engineer` (part of `/code-review`) enforces them.
 
 The shell rules elsewhere in this file still apply in spirit — **match the surrounding style**, **breathing room**, **name your magic values**, **no self-evident comments**, **no premature abstraction**. These add to them for HTML/CSS/JS.
 
 ### Security — the browser is untrusted (NO EXCEPTIONS)
 
-- **Escape untrusted data — never build markup from it.** Azure DevOps titles, discussion text, display names, and area/iteration paths are user-entered. Inject them with `textContent` / `createElement` / `setAttribute`, or a templater that escapes by default. **Never** `innerHTML = "…" + item.title` or `innerHTML` a template string with interpolated cached fields — that is the XSS hole this project is most likely to grow. Static literal markup (no interpolation) is fine.
+- **Escape untrusted data — never build markup from it.** Azure DevOps titles, discussion text, display names, and area/iteration paths are user-entered; so are Entra group / app / identity display names, role names, and ARM scope paths in `azure-viewer/`. Inject them with `textContent` / `createElement` / `setAttribute`, or a templater that escapes by default. **Never** `innerHTML = "…" + item.title` or `innerHTML` a template string with interpolated cached fields — that is the XSS hole this project is most likely to grow. Static literal markup (no interpolation) is fine.
 - **Secrets stay server-side.** No Azure DevOps PAT, `az` token, connection string, or org secret in HTML/JS/config shipped to the page. The token lives in the backend process only.
 - **Bind the local server to `127.0.0.1`/`localhost` only** — never `0.0.0.0`. The browser talks to a same-origin local endpoint; the endpoint holds the credentials.
 
@@ -260,7 +260,7 @@ The shell rules elsewhere in this file still apply in spirit — **match the sur
 
 ### Externalize when it goes live
 
-The mock is one self-contained `index.html` (fine, and required for Artifact preview). When it becomes a served app, split linked `styles.css` + `app.js` (browser caching, strict CSP, separately testable render functions). Backend `.ps1` under `daily-viewer/` follows the PowerShell rules above and is reviewed by both `/senior-powershell-engineer` and `/senior-frontend-engineer`.
+The mock is one self-contained `index.html` (fine, and required for Artifact preview). When it becomes a served app, split linked `styles.css` + `app.js` (browser caching, strict CSP, separately testable render functions). Backend `.ps1` serving either viewer (`daily_viewer.ps1`, `azresources_viewer.ps1`, `localhost_viewer.ps1`, and anything under `daily-viewer/`) follows the PowerShell rules above and is reviewed by both `/senior-powershell-engineer` and `/senior-frontend-engineer`.
 
 ## Architecture Patterns
 
@@ -349,7 +349,7 @@ This repo defines its own Claude Code slash commands:
 | `/senior-bash-engineer` | Solo bash review (called by `/code-review`) |
 | `/senior-powershell-engineer` | Solo PowerShell review (called by `/code-review`) |
 | `/senior-clean-code-engineer` | Solo clean-code review — duplication, function shape, abstraction debt; enforces CLAUDE.md's extract-repeated-branches + breathing-room rules (called by `/code-review`) |
-| `/senior-frontend-engineer` | Solo front-end review — semantic HTML + a11y, CSS token/specificity/unit hygiene, data-driven rendering, untrusted-data escaping (XSS); owns the `daily-viewer/` web surface (called by `/code-review`) |
+| `/senior-frontend-engineer` | Solo front-end review — semantic HTML + a11y, CSS token/specificity/unit hygiene, data-driven rendering, untrusted-data escaping (XSS); owns the `daily-viewer/` and `azure-viewer/` web surfaces (called by `/code-review`) |
 | `/senior-azure-resources-engineer` | Solo Azure resources review — ARM / RBAC correctness, `az` flag + output-shape audit, subscription fan-out cost, Windows `az.cmd` argument safety, read-only guarantee; owns `azresources_*` / `azure-viewer/` (called by `/code-review`) |
 | `/senior-entra-identity-engineer` | Solo Entra ID (identity provider / authentication services) review — token + secret exposure, sign-in type coverage, Microsoft Graph correctness, app registration vs service principal semantics, credential metadata (called by `/code-review`) |
 | `/pr-body` | Builds / refreshes the PR body table of contents |

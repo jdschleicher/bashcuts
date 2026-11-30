@@ -5,6 +5,7 @@
 * [Machine Setup: PowerShell Profile & Azure CLI](#machine-setup)
 * [How to use bashcuts](#how-to)
 * [Azure DevOps work-item shortcuts](#azure-devops)
+* [Azure Resource Viewer](#azure-resource-viewer)
 * [Timer sessions](#timer-sessions)
 * [Unplanned work sessions](#unplanned-work)
 
@@ -851,6 +852,90 @@ Work-item rows carry a **priority chip** (the `[Microsoft.VSTS.Common.Priority]`
 Any tile whose source is unavailable (not logged in to `az`, Outlook not reachable, or nothing to show) renders a friendly empty state rather than erroring, and the page falls back to sample data when opened directly (without the local server). Opening the viewer off Windows still works — the Outlook-backed agenda simply comes up empty.
 
 > On Windows, `HttpListener` may need a one-time URL reservation the first time you bind a port — if `az-Start-AzDevOpsDailyViewer` reports it could not bind, run the `netsh http add urlacl` line it prints (or just pick another `-Port`).
+
+<br>
+
+***
+
+<br>
+
+# <a name="azure-resource-viewer"></a>Azure Resource Viewer
+
+A read-only view of **your Azure / Entra footprint** in the tenant `az` is logged into:
+
+- the RBAC role assignments you hold, directly or through a group
+- the Entra groups you're a member (transitive) or owner of
+- the app registrations / service principals you own, with their secrets and certificates
+- the managed identities in your subscriptions, with the roles each one holds
+
+The data is fetched once into a local cache by `az-Sync-AzResources`. It is then read instantly by the terminal `az-Show-Az*` commands, or by a localhost dashboard (`az-Start-AzResourceViewer`). Nothing in this section changes Azure; every call is a `list` / `show` / Graph `GET`.
+
+All functions are PowerShell-only. They're defined in `powcuts_by_cli/azresources_data.ps1`, `azresources_views.ps1` and `azresources_viewer.ps1`; tab-tab on `az-Sync-AzRes`, `az-Show-Az` or `az-Start-AzRes` to discover them.
+
+### Prerequisites
+
+- **Azure CLI, logged in.** Run `az login` (see [Configuring the Azure CLI](#machine-setup)) and, if you belong to several tenants, sign into the one you want to see. The cache is keyed by tenant id, so switching tenants never mixes data. `az login --allow-no-subscriptions` works too; the subscription-backed tiles are then empty.
+- **No extra role is needed for most of it.** Each tile asks only for what a normal signed-in user can read:
+
+| Tile | `az` calls | What it needs |
+|------|-----------|---------------|
+| Role assignments | `az role assignment list --assignee <you> --include-groups --all`, per subscription | Any role on the subscription (Reader is enough) to list its assignments. Subscriptions you can't read are skipped. |
+| Entra groups | `az rest` → Graph `me/transitiveMemberOf`, `me/ownedObjects` | Default Entra user permissions (a member account can read its own memberships). |
+| Apps & service principals | `az ad app list --show-mine`, `az ad sp list --show-mine` (with `-AllApps`: `--all`) | Default Entra user permissions. `-AllApps` also needs the tenant to let users read all applications; guests and tenants that restrict default user permissions can't. |
+| Managed identities | `az identity list`, `az resource list`, `az role assignment list --all`, per subscription | Reader on each subscription you want covered. |
+
+- **When the tenant says no.** A tile whose calls are denied (`AuthorizationFailed`, `Authorization_RequestDenied`, `Insufficient privileges`, 403) is cached with state **`notPermitted`** and an explanation. It isn't treated as an error and isn't silently empty. The `az-Show-Az*` commands print a one-line `not permitted · <reason>` notice instead of rows, and the dashboard tile shows the same reason. A tile that fails for any *other* reason (a network blip, an expired login) keeps its previous cache, and the other tiles still sync.
+- **Service-principal / managed-identity logins.** Graph `me/...` and `--show-mine` only work for a user sign-in. Under an SP or MSI login, the groups and apps tiles are cached as `notPermitted` with a note saying so.
+
+### Sync the cache
+
+```powershell
+az-Sync-AzResources                    # refresh every tile for the tenant az is logged into
+az-Sync-AzResources -Tile groups       # refresh just one tile: roles, groups, apps, or identities
+az-Sync-AzResources -Tile apps -AllApps  # list every app you can read, not only the ones you own
+```
+
+Each tile is one JSON file under `~/.bashcuts-az-resources-app/cache/<tenantId>/<tile>.json`. Nothing is written when `az` isn't logged in. Records are built from explicit field allow-lists, never by copying raw `az` output, so **no token, secret value or key material is ever written to the cache**. The one partial exception is a secret's 3-character `hint` (the same prefix the Azure portal shows so you can tell unnamed secrets apart); it's kept only for apps you own. Your `az` login stays in the Azure CLI's own token store.
+
+### Read it in the terminal
+
+Every `az-Show-Az*` command reads the cache only (no network call) and returns objects, so you can pipe them to `Where-Object` / `Sort-Object` / `Format-Table`. Each prints a status line first: tile name, row count and cache age, or the `notPermitted` notice.
+
+```powershell
+az-Show-AzRoleAssignments                          # role, principal (me / via group), scope
+az-Show-AzGroupMemberships                         # groups you're a member / owner of
+az-Show-AzAppRegistrations | Sort-Object NextExpiry  # owned apps + SPs, next credential expiry
+az-Show-AzManagedIdentities                        # managed identities + the roles they hold
+az-Show-AzExpiringCredentials                      # secrets / certs on apps you own, expired or expiring in 30 days
+az-Show-AzExpiringCredentials -WithinDays 90
+```
+
+### Open the dashboard
+
+```powershell
+az-Start-AzResourceViewer             # serve on http://127.0.0.1:8771/ and open the browser
+az-Start-AzResourceViewer -Port 8790  # pick a different loopback port
+az-Start-AzResourceViewer -NoBrowser  # serve without auto-opening the browser (scripted / curl checks)
+```
+
+The page (`azure-viewer/`) shows one collapsible tile per dataset and a strip of summary counts, including expired or expiring credentials. It has a live filter across every tile and a light / dark toggle. Rows link to the resource in the Azure portal. Tiles paint from the cache on load. A tile's refresh button (or **Refresh all**) re-runs only that tile's `az` calls and rewrites only its cache file. Refreshing an `-AllApps` cache keeps the all-in-tenant mode. If `az` is now logged into a different tenant, the refresh is refused rather than writing another tenant's data into this cache. Press `Ctrl+C` to stop the server.
+
+The API keeps the cheap and expensive paths separate:
+
+- `GET /`: the page and its static assets.
+- `GET /api/context`: `{ tenantId }`, the tenant the page is showing.
+- `GET /api/tiles/<name>`: that tile's cached JSON plus its age (cheap read).
+- `POST /api/tiles/<name>/refresh`: re-runs that tile's `az` calls and returns the fresh JSON (expensive). It requires `Content-Type: application/json` and a same-origin request, so another site can't trigger it.
+
+**Security posture.** It uses the same built-in `System.Net.HttpListener` plumbing as the [Daily viewer](#azure-devops) (`localhost_viewer.ps1`):
+
+- It is bound to `127.0.0.1` only, never `0.0.0.0`.
+- Every response carries a strict `Content-Security-Policy` (`default-src 'self'`, no `unsafe-inline`, `frame-ancestors 'none'`) plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`.
+- Responses carry only the cached records; your `az` token never leaves the `az` CLI.
+- Every display name, group name or scope from the tenant reaches the page as text, never markup.
+- A failed refresh shows a generic message in the browser and the full `az` error only in the server console.
+
+> On Windows, `HttpListener` may need a one-time URL reservation the first time you bind a port. If `az-Start-AzResourceViewer` reports it could not bind, run the `netsh http add urlacl` line it prints (or just pick another `-Port`).
 
 <br>
 

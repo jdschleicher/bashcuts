@@ -23,6 +23,7 @@ var JSON_TYPE = "application/json";
 var ACCEPT_JSON = { "Accept": JSON_TYPE };
 var JSON_HEADERS = { "Accept": JSON_TYPE, "Content-Type": JSON_TYPE };
 var EMPTY_JSON_BODY = "{}";
+var ARIA_DISABLED = "aria-disabled";
 
 // Portal links are built server-side from fixed constants, but the cache is a
 // plain file any local process could rewrite — so only https links to the
@@ -706,19 +707,34 @@ function announce(message) {
   }
 }
 
+// A busy button is marked aria-disabled, never `disabled`: disabling the
+// focused button drops keyboard focus to <body>, so a keyboard user would lose
+// their place on every refresh.
+function isBusy(btn) {
+  return btn.getAttribute(ARIA_DISABLED) === "true";
+}
+
+function setBusy(btn, busy) {
+  if (busy) {
+    btn.setAttribute(ARIA_DISABLED, "true");
+  } else {
+    btn.removeAttribute(ARIA_DISABLED);
+  }
+}
+
 // Refresh one tile. Resolves to { name, ok, reason } so "Refresh all" can
 // announce one summary; a single refresh announces its own outcome. A failure
 // keeps the previous rows and shows the server's reason in the tile itself, not
 // only to screen readers.
 function refreshTile(btn, quiet) {
   var key = btn.getAttribute("data-tile");
-  if (btn.disabled || !TILES[key]) {
+  if (isBusy(btn) || !TILES[key]) {
     return Promise.resolve(null);
   }
 
   var name = TILES[key].name;
 
-  btn.disabled = true;
+  setBusy(btn, true);
   btn.classList.add("spinning");
   setStaleLabel(key, LABEL_REFRESHING, "busy");
 
@@ -735,7 +751,7 @@ function refreshTile(btn, quiet) {
 
     repaintTile(key);
     btn.classList.remove("spinning");
-    btn.disabled = false;
+    setBusy(btn, false);
 
     if (ok) {
       announceIf(quiet, "Refreshed " + name + " — cached just now.");
@@ -846,6 +862,10 @@ document.querySelectorAll(".stat").forEach(function (stat) {
 
     target.querySelector("details").open = true;
     target.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
+
+    // Move keyboard focus with the scroll, so Tab continues inside the tile
+    // instead of back up at the summary strip.
+    target.querySelector("summary").focus({ preventScroll: true });
   });
 });
 

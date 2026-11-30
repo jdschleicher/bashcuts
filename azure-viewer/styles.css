@@ -277,7 +277,11 @@ input:focus-visible {
   border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-4);
 }
-.search:focus-within { border-color: var(--accent); }
+.search:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .search svg { width: 0.875rem; height: 0.875rem; color: var(--text-faint); flex: none; }
 .search input {
   border: 0; background: transparent; outline: none;
@@ -455,7 +459,7 @@ details[open] > summary > .chev { transform: rotate(90deg); }
   cursor: pointer;
 }
 .refresh-btn:hover { color: var(--accent); border-color: var(--border-strong); }
-.refresh-btn:disabled { cursor: default; opacity: .8; }
+.refresh-btn[aria-disabled="true"] { cursor: default; opacity: .8; }
 .refresh-btn svg { width: 0.9375rem; height: 0.9375rem; }
 .refresh-btn.spinning svg { animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
