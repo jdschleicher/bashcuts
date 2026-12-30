@@ -180,87 +180,18 @@ o-sfdx   o-git   o-gh   o-az   o-cci
 ├── powcuts_by_cli/                     # PowerShell counterparts
 │   ├── pow_common.ps1                  # Shared helpers
 │   ├── pow_open.ps1                    # "Open-" shortcuts
-│   ├── pow_timer.ps1                   # Pomodoro / timer helpers
 │   ├── sfdx_cli.ps1
 │   ├── git_common.ps1
-│   ├── azdevops_db.ps1                 # Azure DevOps `az boards` data-plane wrappers
-│   ├── azdevops_auth.ps1               # Setup + diagnostics + az-Connect-AzDevOps (entry point)
-│   ├── azdevops_paths.ps1              # Filesystem layout + WIQL defaults (plumbing)
-│   ├── azdevops_sync.ps1               # Cache sync engine + scheduled refresh
-│   ├── azdevops_views.ps1              # Assigned / mentions / tree / board / features views
-│   ├── azdevops_find.ps1               # az-Find-AzDevOpsWorkItem drill-down
-│   ├── azdevops_classification.ps1     # Areas + iterations (show/get/find)
-│   ├── azdevops_create_pickers.ps1     # Field prompts + create-flow pickers
-│   ├── azdevops_create.ps1             # az-New-AzDevOps{UserStory,Feature,FeatureStories}
-│   ├── azdevops_draft.ps1              # Deferred "brain-dump" draft: build a hierarchy locally, publish once
-│   ├── azdevops_schema.ps1             # Field-schema cache (per-org)
-│   ├── azdevops_openers.ps1            # az-Open-* file/folder openers
-│   ├── azdevops_projects.ps1           # Multi-project map + active-project switcher
-│   ├── azdevops_help.ps1               # az-help — guided walkthrough of az-AzDevOps* surface
-│   ├── localhost_viewer.ps1            # Shared 127.0.0.1 viewer plumbing (listener, CSP headers, static assets, tile cache)
-│   ├── daily_viewer.ps1                # Daily viewer backend — tiles + routes on top of localhost_viewer.ps1
-│   ├── azresources_data.ps1            # Azure / Entra footprint fetchers + tenant-keyed tile cache, az-Sync-AzResources
-│   ├── azresources_views.ps1           # az-Show-Az{RoleAssignments,GroupMemberships,AppRegistrations,ManagedIdentities,ExpiringCredentials} cache views
-│   ├── azresources_viewer.ps1          # az-Start-AzResourceViewer — localhost server for azure-viewer/ (port 8771)
+│   ├── outlook_agenda.ps1              # ol-* Outlook day agenda (Windows + desktop Outlook)
 │   ├── pester.ps1                      # Pester test helpers
 │   └── jira_automations.ps1
-├── vscode_snippets/                    # VS Code snippets synced via VS Code Settings Sync
-│   ├── Apex.code-snippets
-│   ├── azure-cli.code-snippets
-│   ├── lwc.code-snippets
-│   └── powershell.code-snippets
-├── azure-viewer/                       # Azure Resource Viewer — localhost HTML app over the az-Sync-AzResources cache
-│   ├── index.html                      # Four-tile dashboard: roles, groups, apps, managed identities
-│   ├── styles.css                      # Same token set as daily-viewer/styles.css
-│   ├── app.js                          # Render-from-API, per-tile refresh, filter, theme
-│   └── favicon.svg
-└── daily-viewer/                       # Azure DevOps daily viewer — localhost HTML app (front-end surface)
-    ├── index.html                      # Cache-backed 2x2 tile dashboard (mock → live)
-    └── wpf/                            # WPF prototype of the same viewer (reference; the HTML path is primary)
-        ├── DailyViewer.xaml
-        ├── Start-DailyViewer.ps1
-        └── README.md
+└── vscode_snippets/                    # VS Code snippets synced via VS Code Settings Sync
+    ├── Apex.code-snippets
+    ├── lwc.code-snippets
+    └── powershell.code-snippets
 ```
 
 Note the asymmetric naming: bash files use a `.<cli>_bashcuts` dotfile pattern, PowerShell uses `<cli>.ps1`. Some bash files have no dedicated PowerShell counterpart and vice-versa (e.g. `.bash_commons` ↔ `pow_common.ps1`, `.support_bashcuts` has no pwsh equivalent). That's intentional — only enforce parity when the issue calls for it or when adding a new CLI wrapper.
-
-## Front-End Conventions (`daily-viewer/`, `azure-viewer/`)
-
-`daily-viewer/` and `azure-viewer/` are the browser-facing surfaces in this repo: HTML dashboards that render from a **local cache** — the Azure DevOps daily agenda, and your Azure / Entra footprint (role assignments, groups, app registrations, managed identities) respectively — served on `127.0.0.1` by a PowerShell backend built on the shared `localhost_viewer.ps1` plumbing (`daily_viewer.ps1`, `azresources_viewer.ps1`). Both are **operated, not read** — treat it as information design, and hold it to the rules below. `/senior-frontend-engineer` (part of `/code-review`) enforces them.
-
-The shell rules elsewhere in this file still apply in spirit — **match the surrounding style**, **breathing room**, **name your magic values**, **no self-evident comments**, **no premature abstraction**. These add to them for HTML/CSS/JS.
-
-### Security — the browser is untrusted (NO EXCEPTIONS)
-
-- **Escape untrusted data — never build markup from it.** Azure DevOps titles, discussion text, display names, and area/iteration paths are user-entered; so are Entra group / app / identity display names, role names, and ARM scope paths in `azure-viewer/`. Inject them with `textContent` / `createElement` / `setAttribute`, or a templater that escapes by default. **Never** `innerHTML = "…" + item.title` or `innerHTML` a template string with interpolated cached fields — that is the XSS hole this project is most likely to grow. Static literal markup (no interpolation) is fine.
-- **Secrets stay server-side.** No Azure DevOps PAT, `az` token, connection string, or org secret in HTML/JS/config shipped to the page. The token lives in the backend process only.
-- **Bind the local server to `127.0.0.1`/`localhost` only** — never `0.0.0.0`. The browser talks to a same-origin local endpoint; the endpoint holds the credentials.
-
-### Structure & accessibility
-
-- **Semantic first.** Collapsibles are `<details>/<summary>` (native keyboard + `aria-expanded`, works with JS off), not `<div onclick>`. Interactive things are `<button>`. Wrap the page in `<main>` and each tile in a `<section aria-labelledby>`; the toolbar is a `<header>`/`<nav>`. Repeated item rows are `<ul><li>`, not sibling `<div>`s. Meeting times are `<time datetime="…">`.
-- **Label the non-text.** Icon-only buttons get `aria-label`; decorative SVGs get `aria-hidden="true"`.
-- **Announce async change.** A refresh that flips "cached 5m ago" → "cached just now" updates an `aria-live="polite"` region so it isn't silent to a screen reader.
-- **Focus & motion.** Every interactive element has a visible `:focus-visible` state; all animation sits under `@media (prefers-reduced-motion: reduce)`.
-
-### CSS
-
-- **Design tokens via custom properties.** Colors, spacing, and type sizes go through `var(--…)`. Keep a spacing scale (`--space-1…`) — don't scatter ad-hoc `px` paddings.
-- **Theme by redefining tokens only.** Light/dark live in `:root`, `@media (prefers-color-scheme: dark)`, and `:root[data-theme="dark"|"light"]`, and they redefine **only the tokens**. A component that hardcodes a color inside a theme block breaks the other theme. Style both themes with equal care.
-- **`rem` for type and spacing** (scales with the user's font-size); `px` only for borders/hairlines.
-- **Low specificity.** Single classes or `data-*` attributes. No `#id` selectors for styling, no `!important`, no long descendant chains.
-
-### Structure of the code (MVC / separation of concerns)
-
-- **The view is a function of data.** Render tiles from a JS data model (a render function or `<template>` + `.map()`), not hand-authored per-item markup. A count/badge is derived (`items.length`), never a second literal that can drift from the list it summarizes.
-- **Model / View / Controller stay separate.** Model = the cached JSON (+ staleness rules); View = the render layer; Controller = event handlers + the thin local API. Keep the **cheap cache-read** path distinct from the **expensive per-tile refresh** (the `az`/Outlook call) — that split is the whole point of the cache.
-- **CSP-friendly in the served app.** No inline `onclick=`/`style=` (use `addEventListener`), no CDN scripts or webfont links — self-contained / same-origin so the page runs under a strict CSP with no `unsafe-inline`. **Exception:** the single-file mock (`index.html`) and any Artifact preview keep inline `<style>`/`<script>` — that's required by the Artifact CSP and is the established pattern for the mock phase.
-- **Vanilla JS, no framework.** At this scale (a handful of tiles) a render function plus one small state object beats React/Vue and keeps the "opens instantly, no build step" property. Don't add a framework, client router, or state store unless an issue explicitly calls for it — that's premature abstraction.
-- **Progressive enhancement.** Core content and collapse degrade gracefully (the `<details>` tiles already work with JS disabled — don't replace them with a JS-only toggle).
-
-### Externalize when it goes live
-
-The mock is one self-contained `index.html` (fine, and required for Artifact preview). When it becomes a served app, split linked `styles.css` + `app.js` (browser caching, strict CSP, separately testable render functions). Backend `.ps1` serving either viewer (`daily_viewer.ps1`, `azresources_viewer.ps1`, `localhost_viewer.ps1`, and anything under `daily-viewer/`) follows the PowerShell rules above and is reviewed by both `/senior-powershell-engineer` and `/senior-frontend-engineer`.
 
 ## Architecture Patterns
 
@@ -283,6 +214,7 @@ User opens a PowerShell terminal
 - **Sourced into the interactive shell, not run as a script.** Top-level code runs on every shell startup. Anything that isn't an `alias`/`function` definition is a side effect. The existing entry points already do `echo "bashrc loaded"` and `Write-Host "powershell starting"` — that's the established pattern, but new unconditional output is noise.
 - **Path-with-spaces is unsupported by design.** The README tells users to clone bashcuts into a path without spaces. `.bcut_home` uses unquoted `$PATH_TO_BASHCUTS/bashcuts/...` because of this. When adding new code, still quote your own variables — but don't try to "fix" the entry-point path handling unless the user asks.
 - **`reinit` reloads in the current shell** — modifying a file requires re-sourcing or opening a new shell. The README points users at this. Tell users which one they need to do after a change.
+- **The Azure suite lives in [azure-powcuts](https://github.com/jdschleicher/azure-powcuts).** The PowerShell Azure DevOps shortcuts, both viewers, and the timers moved there. Only the bash `.az_bashcuts` aliases remain here. azure-powcuts loads after bashcuts and registers its `ol-Show-OutlookDay` section through `Register-OutlookDaySection` in `outlook_agenda.ps1`, so keep that function's contract stable.
 - **`o-` is the open prefix** — `o-sfdx`, `o-git`, etc. open the underlying shortcut file in the editor (commonly VS Code) so the user can browse/edit shortcuts without leaving the terminal. Honor that prefix when adding open shortcuts.
 
 ### Tab-Completion Convention
@@ -344,16 +276,12 @@ This repo defines its own Claude Code slash commands:
 | `/project-sync` | Aligns issue ↔ PR ↔ branch on GitHub |
 | `/criteria-check` | Verifies issue acceptance criteria against the code |
 | `/docs-check` | Audits README + sourcing wire-up |
-| `/azdevops-diagrams-check` | When AzDO source files change, verifies `docs/azure-devops-diagrams.md` is in sync and proposes targeted mermaid edits |
-| `/code-review` | Runs `senior-bash-engineer` + `senior-powershell-engineer` + `/security-review` + `senior-clean-code-engineer` + `senior-frontend-engineer` + `senior-azure-resources-engineer` + `senior-entra-identity-engineer` in parallel |
+| `/code-review` | Runs `senior-bash-engineer` + `senior-powershell-engineer` + `/security-review` + `senior-clean-code-engineer` in parallel |
 | `/senior-bash-engineer` | Solo bash review (called by `/code-review`) |
 | `/senior-powershell-engineer` | Solo PowerShell review (called by `/code-review`) |
 | `/senior-clean-code-engineer` | Solo clean-code review — duplication, function shape, abstraction debt; enforces CLAUDE.md's extract-repeated-branches + breathing-room rules (called by `/code-review`) |
-| `/senior-frontend-engineer` | Solo front-end review — semantic HTML + a11y, CSS token/specificity/unit hygiene, data-driven rendering, untrusted-data escaping (XSS); owns the `daily-viewer/` and `azure-viewer/` web surfaces (called by `/code-review`) |
-| `/senior-azure-resources-engineer` | Solo Azure resources review — ARM / RBAC correctness, `az` flag + output-shape audit, subscription fan-out cost, Windows `az.cmd` argument safety, read-only guarantee; owns `azresources_*` / `azure-viewer/` (called by `/code-review`) |
-| `/senior-entra-identity-engineer` | Solo Entra ID (identity provider / authentication services) review — token + secret exposure, sign-in type coverage, Microsoft Graph correctness, app registration vs service principal semantics, credential metadata (called by `/code-review`) |
 | `/pr-body` | Builds / refreshes the PR body table of contents |
-| `/pr-flow` | Full pipeline: parse-checks → commit → push → PR → code-review → docs-check → criteria-check → azdevops-diagrams-check → pr-body |
+| `/pr-flow` | Full pipeline: parse-checks → commit → push → PR → code-review → docs-check → criteria-check → pr-body |
 
 Use them. `/pr-flow` is the standard "ship it" command.
 

@@ -35,7 +35,7 @@ $script:OutlookMapiNamespace = 'MAPI'
 $script:OutlookNoDateYear = 4000
 
 # Teams meetings stash their one-click join URL in the appointment body. Match
-# the meetup-join link so the daily viewer's agenda tile can turn it into a
+# the meetup-join link so azure-powcuts' daily viewer can turn it into a
 # clickable "Join meeting" action.
 $script:OutlookTeamsJoinPattern = 'https://teams\.microsoft\.com/l/meetup-join/\S+'
 
@@ -52,10 +52,10 @@ $script:OutlookIconCheck    = [char]::ConvertFromUtf32(0x2705)    # check mark
 $script:OutlookIconWarning  = [char]::ConvertFromUtf32(0x26A0)    # warning sign
 
 # --- Day-section registry ---------------------------------------------------
-# External modules (Azure DevOps today; Jira / GitHub as trivial follow-ups)
+# External modules (azure-powcuts today; Jira / GitHub as trivial follow-ups)
 # register a section here; ol-Show-OutlookDay renders each one after its
 # built-in agenda + tasks, in Order. Mirrors the $script:TimerIntegrations
-# pattern from pow_timer.ps1 — the Outlook module never references az-* symbols,
+# pattern in azure-powcuts' pow_timer.ps1 — the Outlook module never references az-* symbols,
 # so neither module hard-depends on the other. Registering only appends to this
 # collection: no cache reads, no callouts at source time.
 $script:OutlookDaySections = @()
