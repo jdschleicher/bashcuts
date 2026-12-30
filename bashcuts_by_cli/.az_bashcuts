@@ -4,7 +4,7 @@ az-query-my-features() {
     az boards query --output table --wiql "select [id],[Work Item Type],[Title], [System.IterationPath], [System.AreaPath] from workitems where [system.assignedto] = '$AZ_USER_EMAIL' and [Work Item Type] = 'Feature'"
 }
 
-# Bash counterpart of PowerShell's az-Show-Features. Bash has no
+# Bash counterpart of az-Show-Features in azure-powcuts (PowerShell). Bash has no
 # project map, so it queries one project at a time: pass a project name as
 # $1 to override $AZ_PROJECT. Open Features only (Closed / Removed excluded
 # at the WIQL level).
@@ -33,7 +33,7 @@ az-query-my-items() {
 }
 
 # Console table of every work item assigned to me (all types). PowerShell
-# parity: az-Show-Assigned. Delegates to az-query-my-items so the assigned
+# parity: az-Show-Assigned in azure-powcuts (PowerShell). Delegates to az-query-my-items so the assigned
 # WIQL lives in one place.
 az-show-assigned() {
     az-query-my-items
@@ -247,7 +247,7 @@ az-open-board() {
 }
 
 # Open the Azure DevOps "Assigned to me" web view in the browser. PowerShell
-# parity: az-Open-Assigned.
+# parity: az-Open-Assigned in azure-powcuts (PowerShell).
 az-open-assigned() {
     local assigned_url="${AZ_DEFAULT_ORG_URL}${AZ_PROJECT_URL_SAFE}/_workitems/assignedtome/"
     echo "Opening Assigned to me view:"

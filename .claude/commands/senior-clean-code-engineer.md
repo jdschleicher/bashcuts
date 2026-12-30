@@ -49,7 +49,7 @@ git diff main...HEAD -- 'bashcuts_by_cli/*' \
 git diff main...HEAD --name-only | xargs grep -lE 'function (Register|Unregister|Add|Remove|Enable|Disable)-' 2>/dev/null | sort -u
 ```
 
-For each pair of functions found, **diff their bodies in your head**: the platform check, the literal tag/string, the cleanup pattern, the result-shape literal — all candidates for extraction. CLAUDE.md even names the helpers (`Get-AzDevOpsPlatform`, `Get-AzDevOpsCronLine`) you should expect to see for that pair.
+For each pair of functions found, **diff their bodies in your head**: the platform check, the literal tag/string, the cleanup pattern, the result-shape literal — all candidates for extraction. CLAUDE.md names the kind of helper to extract (its `Get-AzDevOpsPlatform` / `Get-AzDevOpsCronLine` examples come from the suite that moved to azure-powcuts, so they illustrate the pattern and are not functions in this repo).
 
 **Flag** as **[HIGH]** with the exact extraction proposed and what the helper should be called.
 

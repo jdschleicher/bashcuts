@@ -43,7 +43,8 @@ if ($jira_setup -ne $NULL) {
 }
 
 # azure-powcuts (when installed) must load after bashcuts: it registers its
-# work-item section through Register-OutlookDaySection, defined here.
+# work-item section through Register-OutlookDaySection, defined in
+# outlook_agenda.ps1.
 $outlook_agenda = Get-Content "$path_to_bashcuts\powcuts_by_cli\outlook_agenda.ps1"
 if ($outlook_agenda -ne $NULL) {
  . "$path_to_bashcuts\powcuts_by_cli\outlook_agenda.ps1"

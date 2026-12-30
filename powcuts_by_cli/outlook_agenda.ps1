@@ -54,9 +54,8 @@ $script:OutlookIconWarning  = [char]::ConvertFromUtf32(0x26A0)    # warning sign
 # --- Day-section registry ---------------------------------------------------
 # External modules (azure-powcuts today; Jira / GitHub as trivial follow-ups)
 # register a section here; ol-Show-OutlookDay renders each one after its
-# built-in agenda + tasks, in Order. Mirrors the $script:TimerIntegrations
-# pattern in azure-powcuts' pow_timer.ps1 — the Outlook module never references az-* symbols,
-# so neither module hard-depends on the other. Registering only appends to this
+# built-in agenda + tasks, in Order. The Outlook module never references az-*
+# symbols, so neither side hard-depends on the other. Registering only appends to this
 # collection: no cache reads, no callouts at source time.
 $script:OutlookDaySections = @()
 
