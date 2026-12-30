@@ -5,7 +5,7 @@ description: Generates a focused mermaid flowchart of the new functionality intr
 
 You generate a **per-PR mermaid flow diagram** that lives directly in the PR body. The goal: a reviewer landing on the PR sees, above the fold, a single picture of how the new code flows — entry points, key decision branches, side effects, hand-offs between new functions, return values.
 
-This is **not** a substitute for `docs/azure-devops-diagrams.md` or any other long-form architecture doc. Those are full call graphs. The PR diagram is the *delta* — what this PR adds, drawn at a granularity that fits in ~12-18 nodes.
+This is **not** a substitute for a long-form architecture doc with full call graphs. The PR diagram is the *delta* — what this PR adds, drawn at a granularity that fits in ~12-18 nodes.
 
 ---
 
@@ -74,13 +74,13 @@ For each public function, read its body and identify:
 
 **Cross-function chains:** if function A's flow ends with calling function B (also new in this PR), draw the dotted hand-off edge so the diagram reads as one connected story.
 
-**Don't redraw the world.** If a public function calls a *pre-existing* helper (`Read-AzDevOpsHierarchyCache`, `Invoke-AzDevOpsAzJson`, etc.), reference it by name in a single node — don't expand its internals. The PR diagram is about what's new.
+**Don't redraw the world.** If a public function calls a *pre-existing* helper (`Get-OutlookAppointmentBody`, `Register-OutlookDaySection`, etc.), reference it by name in a single node — don't expand its internals. The PR diagram is about what's new.
 
 ---
 
 ## Step 4 — Compose the Mermaid
 
-Single `flowchart TD` block. Mirror the conventions in `docs/azure-devops-diagrams.md`:
+Single `flowchart TD` block, using these conventions:
 
 - Public functions: `:::pub` class
 - Private helpers: `:::priv` class
@@ -183,14 +183,13 @@ After update:
 
 ### Next Steps
 - If you renamed or removed functions later, re-run /pr-diagram to refresh
-- For full architectural map, see `docs/azure-devops-diagrams.md`
 ```
 
 ---
 
 ## Notes
 
-- **Don't substitute for the docs file.** `docs/azure-devops-diagrams.md` is the source of truth for the full subsystem. The PR diagram is reviewer-facing context for *this PR's delta only*.
+- **Delta only.** The PR diagram is reviewer-facing context for *this PR's delta*, not a map of the whole repo.
 - **Keep prose short.** One paragraph max above the diagram. Anything more belongs in the Summary or Changes sections.
 - **Idempotency is mandatory.** A second run on the same branch must produce the same diagram (ignoring node ordering quirks); a run after new functions land must produce a diagram that reflects the new state and nothing more.
 - **No emoji in node labels.** Mermaid renders them inconsistently across GitHub's mermaid versions; rely on shapes and the class palette for visual distinction.
